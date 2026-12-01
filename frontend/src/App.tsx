@@ -1,0 +1,302 @@
+import { ClipboardList, LayoutDashboard, LogOut, Menu, PlusCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  getDashboardSummary,
+  getKitchens,
+  getMe,
+  getMenuItems,
+  getOrders,
+  getStoredToken,
+  logout,
+  setStoredToken,
+} from './api/client';
+import { DashboardView } from './components/DashboardView';
+import { LoginView } from './components/LoginView';
+import { OrderEntryView } from './components/OrderEntryView';
+import { OrderListView } from './components/OrderListView';
+import { ThemeToggle, type ThemeMode } from './components/ThemeToggle';
+import type { DashboardSummary, Kitchen, MenuItem, Order, User } from './types';
+
+type ActiveTab = 'dashboard' | 'new-order' | 'orders';
+
+function getInitialTheme(): ThemeMode {
+  const saved = localStorage.getItem('spicebox_theme');
+  if (saved === 'light' || saved === 'dark') {
+    return saved;
+  }
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
+export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [user, setUser] = useState<User | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(Boolean(getStoredToken()));
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const [kitchens, setKitchens] = useState<Kitchen[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [loadingSummary, setLoadingSummary] = useState(false);
+
+  const [kitchenFilter, setKitchenFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [searchFilter, setSearchFilter] = useState('');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('spicebox_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+
+    getMe()
+      .then((res) => setUser(res.user))
+      .catch(() => {
+        setStoredToken(null);
+        setUser(null);
+      })
+      .finally(() => setAuthChecking(false));
+  }, []);
+
+  const loadReferenceData = useCallback(async () => {
+    const [kList, mList] = await Promise.all([getKitchens(), getMenuItems()]);
+    setKitchens(kList);
+    setMenuItems(mList);
+  }, []);
+
+  const loadSummary = useCallback(async () => {
+    setLoadingSummary(true);
+    try {
+      const data = await getDashboardSummary();
+      setSummary(data);
+    } finally {
+      setLoadingSummary(false);
+    }
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    setLoadingOrders(true);
+    try {
+      const data = await getOrders({
+        kitchen_id: kitchenFilter || undefined,
+        status: statusFilter || undefined,
+        search: searchFilter || undefined,
+      });
+      setOrders(data);
+    } finally {
+      setLoadingOrders(false);
+    }
+  }, [kitchenFilter, statusFilter, searchFilter]);
+
+  useEffect(() => {
+    if (!user) return;
+    loadReferenceData();
+    loadSummary();
+  }, [user, loadReferenceData, loadSummary]);
+
+  useEffect(() => {
+    if (!user) return;
+    loadOrders();
+  }, [user, loadOrders]);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // Clear local session even if token already expired
+    } finally {
+      setStoredToken(null);
+      setUser(null);
+    }
+  };
+
+  if (authChecking) {
+    return (
+      <div className="login-page">
+        <div style={{ fontSize: 15, color: 'var(--text-secondary)' }}>Loading SpiceBox OMS...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginView theme={theme} onToggleTheme={toggleTheme} onLoginSuccess={setUser} />;
+  }
+
+  const pageTitle =
+    activeTab === 'dashboard'
+      ? 'Dashboard'
+      : activeTab === 'new-order'
+        ? 'Order Entry'
+        : 'Orders';
+
+  const initials = user.name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="brand">
+          <div className="brand-mark">SB</div>
+          <div>
+            <div className="brand-title">SpiceBox</div>
+            <div className="brand-subtitle">Cloud Kitchen OMS</div>
+          </div>
+        </div>
+
+        <div className="nav-section-label">Operations</div>
+        <nav className="nav-list">
+          <button
+            type="button"
+            className={`nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('dashboard');
+              setSidebarOpen(false);
+            }}
+          >
+            <span className="nav-item-left">
+              <LayoutDashboard size={17} />
+              <span>Dashboard</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeTab === 'new-order' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('new-order');
+              setSidebarOpen(false);
+            }}
+          >
+            <span className="nav-item-left">
+              <PlusCircle size={17} />
+              <span>New Order</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeTab === 'orders' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('orders');
+              setSidebarOpen(false);
+            }}
+          >
+            <span className="nav-item-left">
+              <ClipboardList size={17} />
+              <span>Orders</span>
+            </span>
+            {summary && <span className="nav-count mono">{summary.total_orders_today}</span>}
+          </button>
+        </nav>
+
+        <div className="sidebar-status-card">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+            <span className="status-dot" />
+            <span>{kitchens.length || 3} Kitchens Online</span>
+          </div>
+          <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>
+            Week 1 • Order Entry &amp; Routing
+          </div>
+        </div>
+      </aside>
+
+      <div className="main-area" onClick={() => sidebarOpen && setSidebarOpen(false)}>
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label="Toggle navigation"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSidebarOpen((prev) => !prev);
+              }}
+            >
+              <Menu size={18} />
+            </button>
+            <div>
+              <h1 className="page-title">{pageTitle}</h1>
+              <div className="page-breadcrumb">SpiceBox Cloud Kitchen</div>
+            </div>
+          </div>
+
+          <div className="topbar-right">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            <div className="user-pill">
+              <span className="user-avatar">{initials || 'AD'}</span>
+              <span>{user.name}</span>
+            </div>
+            <button type="button" className="btn-ghost" onClick={handleLogout} title="Sign Out">
+              <LogOut size={15} />
+              <span>Logout</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="content">
+          {activeTab === 'dashboard' && (
+            <DashboardView
+              summary={summary}
+              loading={loadingSummary}
+              onRefresh={loadSummary}
+              onCreateOrder={() => setActiveTab('new-order')}
+              onViewOrdersByKitchen={(id) => {
+                setKitchenFilter(String(id));
+                setActiveTab('orders');
+              }}
+            />
+          )}
+
+          {activeTab === 'new-order' && (
+            <OrderEntryView
+              kitchens={kitchens}
+              menuItems={menuItems}
+              onOrderCreated={() => {
+                loadSummary();
+                loadOrders();
+              }}
+              onGoToOrders={() => setActiveTab('orders')}
+            />
+          )}
+
+          {activeTab === 'orders' && (
+            <OrderListView
+              orders={orders}
+              kitchens={kitchens}
+              loading={loadingOrders}
+              kitchenFilter={kitchenFilter}
+              statusFilter={statusFilter}
+              searchFilter={searchFilter}
+              onKitchenFilterChange={setKitchenFilter}
+              onStatusFilterChange={setStatusFilter}
+              onSearchFilterChange={setSearchFilter}
+              onRefresh={loadOrders}
+              onCreateOrder={() => setActiveTab('new-order')}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default App;

@@ -1,0 +1,18 @@
+# Root ignores
+composer.phar
+.DS_Store
+Thumbs.db
+*.log
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies & build outputs
+node_modules/
+vendor/
+frontend/dist/
+backend/public/build/
+backend/public/hot
+backend/storage/*.key
