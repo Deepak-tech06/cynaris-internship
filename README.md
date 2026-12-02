@@ -31,6 +31,7 @@ npm run dev
 
 Open `http://localhost:5173` in your browser.
 
-### Seeded Admin Credentials
-- **Email:** `admin@spicebox.local`
-- **Password:** `SpiceBox@2026`
+### Seeded Accounts
+Configure `SEED_ADMIN_PASSWORD` and `SEED_KITCHEN_PASSWORD` in `backend/.env` before running `php artisan migrate --seed` (if omitted, `UserSeeder` generates random passwords):
+- **Admin Email:** `admin@spicebox.local`
+- **Kitchen Staff Emails:** `kitchen1@spicebox.local`, `kitchen2@spicebox.local`, `kitchen3@spicebox.local`

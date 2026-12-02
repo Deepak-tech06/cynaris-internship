@@ -11,6 +11,8 @@ use Database\Seeders\KitchenSeeder;
 use Database\Seeders\MenuItemSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class KitchenDisplayTest extends TestCase
@@ -20,6 +22,7 @@ class KitchenDisplayTest extends TestCase
     private string $adminToken;
     private string $kitchen1Token;
     private string $kitchen2Token;
+    private string $testPassword;
     private MenuItem $menuItem;
 
     protected function setUp(): void
@@ -33,6 +36,7 @@ class KitchenDisplayTest extends TestCase
         ]);
 
         $this->menuItem = MenuItem::firstOrFail();
+        $this->testPassword = Str::password(16);
 
         $this->adminToken = $this->loginAs('admin@spicebox.local');
         $this->kitchen1Token = $this->loginAs('kitchen1@spicebox.local');
@@ -41,9 +45,14 @@ class KitchenDisplayTest extends TestCase
 
     private function loginAs(string $email): string
     {
+        $user = User::where('email', $email)->firstOrFail();
+        $user->forceFill([
+            'password' => Hash::make($this->testPassword),
+        ])->save();
+
         $response = $this->postJson('/api/login', [
             'email' => $email,
-            'password' => 'SpiceBox@2026',
+            'password' => $this->testPassword,
         ]);
 
         $response->assertOk();

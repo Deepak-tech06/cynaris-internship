@@ -32,13 +32,13 @@ export function LoginView({ theme, onToggleTheme, onLoginSuccess }: LoginViewPro
 
   const fillDemoAdmin = () => {
     setEmail('admin@spicebox.local');
-    setPassword('SpiceBox@2026');
+    setPassword('');
     setError(null);
   };
 
   const fillDemoKitchen = () => {
     setEmail('kitchen1@spicebox.local');
-    setPassword('SpiceBox@2026');
+    setPassword('');
     setError(null);
   };
 
@@ -100,11 +100,11 @@ export function LoginView({ theme, onToggleTheme, onLoginSuccess }: LoginViewPro
           </button>
 
           <button type="button" className="btn-ghost" onClick={fillDemoAdmin}>
-            Fill Seeded Admin Credentials
+            Use Admin Email
           </button>
 
           <button type="button" className="btn-ghost" onClick={fillDemoKitchen}>
-            Fill Kitchen 1 Staff Credentials
+            Use Kitchen 1 Staff Email
           </button>
         </form>
       </div>
