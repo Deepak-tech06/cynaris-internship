@@ -36,6 +36,12 @@ export function LoginView({ theme, onToggleTheme, onLoginSuccess }: LoginViewPro
     setError(null);
   };
 
+  const fillDemoKitchen = () => {
+    setEmail('kitchen1@spicebox.local');
+    setPassword('SpiceBox@2026');
+    setError(null);
+  };
+
   return (
     <div className="login-page">
       <div style={{ position: 'fixed', top: 18, right: 20 }}>
@@ -95,6 +101,10 @@ export function LoginView({ theme, onToggleTheme, onLoginSuccess }: LoginViewPro
 
           <button type="button" className="btn-ghost" onClick={fillDemoAdmin}>
             Fill Seeded Admin Credentials
+          </button>
+
+          <button type="button" className="btn-ghost" onClick={fillDemoKitchen}>
+            Fill Kitchen 1 Staff Credentials
           </button>
         </form>
       </div>

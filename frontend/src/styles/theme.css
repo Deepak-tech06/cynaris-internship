@@ -831,6 +831,31 @@ textarea {
   color: var(--status-new-text);
 }
 
+.badge-preparing {
+  background-color: rgba(217, 119, 6, 0.22);
+  color: #fbbf24;
+}
+
+[data-theme='light'] .badge-preparing {
+  background-color: rgba(180, 83, 9, 0.16);
+  color: #92400e;
+}
+
+.badge-ready {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+}
+
+.badge-completed {
+  background-color: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.badge-cancelled {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+}
+
 .alert {
   padding: 13px 16px;
   border-radius: 12px;
@@ -976,5 +1001,263 @@ textarea {
   .kitchen-card:hover,
   .menu-item-btn:hover {
     transform: none;
+  }
+}
+
+/* Kitchen Display System (KDS) */
+.kds-page {
+  min-height: 100vh;
+  background-color: var(--bg-main);
+  background-image: var(--bg-ambient);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+.kds-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: var(--bg-surface-glass);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-bottom: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-sm);
+  padding: 14px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.kds-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.kds-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kds-clock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kds-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+}
+
+.kds-conn-pill.connected {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+  border-color: transparent;
+}
+
+.kds-conn-pill.disconnected {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: transparent;
+}
+
+.kds-conn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.kds-toolbar {
+  padding: 16px 24px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kds-content {
+  padding: 18px 24px 32px;
+  flex: 1;
+}
+
+.kds-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.kds-card {
+  background-color: var(--bg-panel-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-top: 4px solid var(--accent-primary);
+}
+
+.kds-card.status-preparing {
+  border-top-color: #d97706;
+}
+
+.kds-card.status-ready {
+  border-top-color: #16a34a;
+}
+
+.kds-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kds-order-number {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.kds-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.kds-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+}
+
+.kds-item-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.kds-qty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background-color: var(--accent-primary-soft);
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.kds-instructions {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: rgba(217, 119, 6, 0.16);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kds-instructions-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+  margin-bottom: 4px;
+}
+
+[data-theme='light'] .kds-instructions-label {
+  color: #92400e;
+}
+
+.kds-action-btn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.kds-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.kds-action-btn.prepare {
+  background-color: var(--accent-primary);
+  color: var(--accent-text);
+}
+
+.kds-action-btn.prepare:hover:not(:disabled) {
+  background-color: var(--accent-primary-hover);
+}
+
+.kds-action-btn.ready {
+  background-color: #15803d;
+  color: #ffffff;
+}
+
+.kds-action-btn.ready:hover:not(:disabled) {
+  background-color: #166534;
+}
+
+@media (max-width: 1199px) {
+  .kds-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .kds-header,
+  .kds-toolbar,
+  .kds-content {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .kds-grid {
+    grid-template-columns: 1fr;
   }
 }

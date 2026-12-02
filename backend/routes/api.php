@@ -13,6 +13,8 @@ Route::middleware('api.auth')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::get('/kitchens', [KitchenController::class, 'index']);
+    Route::get('/kitchens/{id}/orders', [OrderController::class, 'kitchenOrders']);
+    Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus']);
     Route::get('/menu-items', [MenuItemController::class, 'index']);
 
     Route::middleware('admin')->group(function (): void {

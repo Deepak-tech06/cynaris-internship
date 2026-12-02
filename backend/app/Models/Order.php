@@ -10,6 +10,13 @@ class Order extends Model
 {
     public const SOURCES = ['Walk-in', 'Phone', 'Online', 'Other'];
     public const STATUSES = ['New', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
+    public const ALLOWED_TRANSITIONS = [
+        'New' => ['Preparing'],
+        'Preparing' => ['Ready'],
+        'Ready' => ['Completed'],
+        'Completed' => [],
+        'Cancelled' => [],
+    ];
 
     protected $fillable = [
         'order_number',
@@ -39,5 +46,15 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class);
+    }
+
+    public function canTransitionTo(string $newStatus): bool
+    {
+        return in_array($newStatus, self::ALLOWED_TRANSITIONS[$this->status] ?? [], true);
     }
 }

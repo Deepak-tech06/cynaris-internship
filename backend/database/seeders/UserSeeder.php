@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 class UserSeeder extends Seeder
 {
     /**
-     * Seed default Admin account for SpiceBox OMS.
+     * Seed default Admin and Kitchen Staff accounts for SpiceBox OMS.
      */
     public function run(): void
     {
@@ -22,5 +22,17 @@ class UserSeeder extends Seeder
                 'kitchen_id' => null,
             ]
         );
+
+        foreach ([1, 2, 3] as $kitchenId) {
+            User::updateOrCreate(
+                ['email' => "kitchen{$kitchenId}@spicebox.local"],
+                [
+                    'name' => "Kitchen {$kitchenId} Staff",
+                    'password' => Hash::make('SpiceBox@2026'),
+                    'role' => 'kitchen_staff',
+                    'kitchen_id' => $kitchenId,
+                ]
+            );
+        }
     }
 }

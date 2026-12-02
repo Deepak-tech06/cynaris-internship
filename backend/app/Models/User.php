@@ -47,6 +47,24 @@ class User extends Authenticatable
         return $this->role === 'admin';
     }
 
+    public function isKitchenStaff(): bool
+    {
+        return $this->role === 'kitchen_staff';
+    }
+
+    public function canAccessKitchen(int $kitchenId): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isKitchenStaff()) {
+            return (int) $this->kitchen_id === $kitchenId;
+        }
+
+        return false;
+    }
+
     /**
      * Get the attributes that should be cast.
      *

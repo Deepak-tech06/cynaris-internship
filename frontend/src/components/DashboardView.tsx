@@ -102,10 +102,12 @@ export function DashboardView({
               </div>
               <div>
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  PENDING (NEW)
+                  NEW / PREP / READY
                 </div>
-                <div style={{ marginTop: 4 }}>
+                <div style={{ marginTop: 4, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <span className="badge badge-new mono">{kitchen.pending_orders_count ?? 0}</span>
+                  <span className="badge badge-preparing mono">{kitchen.preparing_orders_count ?? 0}</span>
+                  <span className="badge badge-ready mono">{kitchen.ready_orders_count ?? 0}</span>
                 </div>
               </div>
             </div>

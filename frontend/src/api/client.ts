@@ -2,8 +2,10 @@ import type {
   CreateOrderPayload,
   DashboardSummary,
   Kitchen,
+  KitchenOrdersResponse,
   MenuItem,
   Order,
+  OrderStatus,
   User,
 } from '../types';
 
@@ -104,5 +106,25 @@ export async function createOrder(payload: CreateOrderPayload): Promise<{ messag
   return request<{ message: string; data: Order }>('/orders', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function getKitchenOrders(
+  kitchenId: number,
+  status?: string
+): Promise<KitchenOrdersResponse> {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  const query = params.toString();
+  return request<KitchenOrdersResponse>(`/kitchens/${kitchenId}/orders${query ? `?${query}` : ''}`);
+}
+
+export async function updateOrderStatus(
+  orderId: number,
+  status: OrderStatus
+): Promise<{ message: string; data: Order }> {
+  return request<{ message: string; data: Order }>(`/orders/${orderId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
   });
 }

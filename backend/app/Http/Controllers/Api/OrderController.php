@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Kitchen;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -157,12 +158,137 @@ class OrderController extends Controller
         return response()->json(['data' => $order]);
     }
 
+    public function kitchenOrders(Request $request, int $id): JsonResponse
+    {
+        $kitchen = Kitchen::where('id', $id)->where('is_active', true)->first();
+
+        if (! $kitchen) {
+            return response()->json(['message' => 'Kitchen not found.'], 404);
+        }
+
+        $user = $request->user();
+        if (! $user || ! $user->canAccessKitchen($kitchen->id)) {
+            return response()->json([
+                'message' => 'Forbidden. You are not authorized to access this kitchen.',
+            ], 403);
+        }
+
+        $query = Order::query()
+            ->where('kitchen_id', $kitchen->id)
+            ->with([
+                'kitchen:id,name,location',
+                'items:id,order_id,menu_item_id,item_name,quantity,unit_price,subtotal,created_at',
+            ])
+            ->orderBy('created_at')
+            ->orderBy('id');
+
+        if ($request->filled('status')) {
+            $statuses = array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) $request->input('status'))
+            )));
+
+            foreach ($statuses as $status) {
+                if (! in_array($status, Order::STATUSES, true)) {
+                    return response()->json([
+                        'message' => "Invalid order status filter: {$status}.",
+                    ], 422);
+                }
+            }
+
+            if ($statuses !== []) {
+                $query->whereIn('status', $statuses);
+            }
+        }
+
+        $orders = $query->get();
+
+        return response()->json([
+            'data' => $orders,
+            'kitchen' => $kitchen->only(['id', 'name', 'location', 'is_active']),
+            'server_time' => now()->toIso8601String(),
+        ]);
+    }
+
+    public function updateStatus(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'string', Rule::in(Order::STATUSES)],
+        ]);
+
+        $requestedStatus = $validated['status'];
+        $user = $request->user();
+
+        $result = DB::transaction(function () use ($id, $requestedStatus, $user): array {
+            $order = Order::where('id', $id)->lockForUpdate()->first();
+
+            if (! $order) {
+                return [
+                    'status_code' => 404,
+                    'payload' => ['message' => 'Order not found.'],
+                ];
+            }
+
+            if (! $user || ! $user->canAccessKitchen((int) $order->kitchen_id)) {
+                return [
+                    'status_code' => 403,
+                    'payload' => ['message' => 'Forbidden. You are not authorized to update this order.'],
+                ];
+            }
+
+            if ($order->status === $requestedStatus) {
+                return [
+                    'status_code' => 409,
+                    'payload' => ['message' => "Order {$order->order_number} is already marked as {$requestedStatus}."],
+                ];
+            }
+
+            if (! $order->canTransitionTo($requestedStatus)) {
+                return [
+                    'status_code' => 422,
+                    'payload' => [
+                        'message' => "Cannot change order status from {$order->status} to {$requestedStatus}.",
+                    ],
+                ];
+            }
+
+            $previousStatus = $order->status;
+            $order->status = $requestedStatus;
+            $order->save();
+
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'previous_status' => $previousStatus,
+                'new_status' => $requestedStatus,
+                'changed_by' => $user->id,
+                'changed_at' => now(),
+            ]);
+
+            $order->load([
+                'kitchen:id,name,location',
+                'items:id,order_id,menu_item_id,item_name,quantity,unit_price,subtotal,created_at',
+            ]);
+
+            return [
+                'status_code' => 200,
+                'payload' => [
+                    'message' => "Order {$order->order_number} updated to {$requestedStatus}.",
+                    'data' => $order,
+                ],
+            ];
+        });
+
+        return response()->json($result['payload'], $result['status_code']);
+    }
+
     public function summary(): JsonResponse
     {
         $today = today();
 
         $totalOrdersToday = Order::whereDate('created_at', $today)->count();
         $pendingOrders = Order::where('status', 'New')->count();
+        $preparingOrders = Order::where('status', 'Preparing')->count();
+        $readyOrders = Order::where('status', 'Ready')->count();
         $activeKitchens = Kitchen::where('is_active', true)->count();
 
         $kitchenCounts = Kitchen::query()
@@ -170,6 +296,8 @@ class OrderController extends Controller
             ->withCount([
                 'orders as orders_today_count' => fn ($q) => $q->whereDate('created_at', $today),
                 'orders as pending_orders_count' => fn ($q) => $q->where('status', 'New'),
+                'orders as preparing_orders_count' => fn ($q) => $q->where('status', 'Preparing'),
+                'orders as ready_orders_count' => fn ($q) => $q->where('status', 'Ready'),
             ])
             ->orderBy('id')
             ->get(['id', 'name', 'location']);
@@ -178,6 +306,8 @@ class OrderController extends Controller
             'data' => [
                 'total_orders_today' => $totalOrdersToday,
                 'pending_orders' => $pendingOrders,
+                'preparing_orders' => $preparingOrders,
+                'ready_orders' => $readyOrders,
                 'active_kitchens' => $activeKitchens,
                 'kitchens' => $kitchenCounts,
             ],

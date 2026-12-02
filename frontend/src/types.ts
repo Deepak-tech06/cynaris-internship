@@ -17,6 +17,8 @@ export interface Kitchen {
   is_active: boolean;
   orders_today_count?: number;
   pending_orders_count?: number;
+  preparing_orders_count?: number;
+  ready_orders_count?: number;
 }
 
 export interface MenuItem {
@@ -59,8 +61,16 @@ export interface Order {
 export interface DashboardSummary {
   total_orders_today: number;
   pending_orders: number;
+  preparing_orders?: number;
+  ready_orders?: number;
   active_kitchens: number;
   kitchens: Kitchen[];
+}
+
+export interface KitchenOrdersResponse {
+  data: Order[];
+  kitchen: Kitchen;
+  server_time: string;
 }
 
 export interface CreateOrderPayload {

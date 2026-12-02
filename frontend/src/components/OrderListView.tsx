@@ -1,6 +1,6 @@
-import { Eye, PlusCircle, RefreshCw, Search, X } from 'lucide-react';
+import { Eye, PlusCircle, RefreshCw, Search, Wifi, X } from 'lucide-react';
 import { useState } from 'react';
-import type { Kitchen, Order } from '../types';
+import type { Kitchen, Order, OrderStatus } from '../types';
 
 interface OrderListViewProps {
   orders: Order[];
@@ -18,6 +18,21 @@ interface OrderListViewProps {
 
 const ORDER_STATUSES = ['New', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
 
+function getStatusBadgeClass(status: OrderStatus): string {
+  switch (status) {
+    case 'New':
+      return 'badge badge-new';
+    case 'Preparing':
+      return 'badge badge-preparing';
+    case 'Ready':
+      return 'badge badge-ready';
+    case 'Completed':
+      return 'badge badge-completed';
+    case 'Cancelled':
+      return 'badge badge-cancelled';
+  }
+}
+
 export function OrderListView({
   orders,
   kitchens,
@@ -31,7 +46,8 @@ export function OrderListView({
   onRefresh,
   onCreateOrder,
 }: OrderListViewProps) {
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const selectedOrder = selectedOrderId ? orders.find((o) => o.id === selectedOrderId) ?? null : null;
 
   return (
     <div>
@@ -43,7 +59,12 @@ export function OrderListView({
               All orders stored in MySQL and routed to their assigned kitchen location.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <span className="kds-conn-pill connected" title="Auto-refreshing every 2 seconds">
+              <span className="kds-conn-dot" />
+              <Wifi size={13} />
+              <span>Live • 2s</span>
+            </span>
             <button type="button" className="btn-ghost" onClick={onRefresh} disabled={loading}>
               <RefreshCw size={15} />
               <span>Refresh</span>
@@ -152,13 +173,13 @@ export function OrderListView({
                     ₹{Number(order.total_amount).toFixed(2)}
                   </td>
                   <td>
-                    <span className="badge badge-new">{order.status}</span>
+                    <span className={getStatusBadgeClass(order.status)}>{order.status}</span>
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     <button
                       type="button"
                       className="btn-ghost"
-                      onClick={() => setSelectedOrder(order)}
+                      onClick={() => setSelectedOrderId(order.id)}
                     >
                       <Eye size={14} />
                       <span>Details</span>
@@ -182,7 +203,7 @@ export function OrderListView({
       </div>
 
       {selectedOrder && (
-        <div className="modal-backdrop" onClick={() => setSelectedOrder(null)}>
+        <div className="modal-backdrop" onClick={() => setSelectedOrderId(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="section-header">
               <div>
@@ -195,7 +216,7 @@ export function OrderListView({
                 type="button"
                 className="btn-ghost"
                 aria-label="Close order details"
-                onClick={() => setSelectedOrder(null)}
+                onClick={() => setSelectedOrderId(null)}
               >
                 <X size={16} />
               </button>

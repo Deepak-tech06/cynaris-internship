@@ -1,4 +1,4 @@
-import { ClipboardList, LayoutDashboard, LogOut, Menu, PlusCircle } from 'lucide-react';
+import { ChefHat, ClipboardList, LayoutDashboard, LogOut, Menu, PlusCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   getDashboardSummary,
@@ -11,6 +11,7 @@ import {
   setStoredToken,
 } from './api/client';
 import { DashboardView } from './components/DashboardView';
+import { KitchenDisplayView } from './components/KitchenDisplayView';
 import { LoginView } from './components/LoginView';
 import { OrderEntryView } from './components/OrderEntryView';
 import { OrderListView } from './components/OrderListView';
@@ -35,6 +36,9 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authChecking, setAuthChecking] = useState<boolean>(Boolean(getStoredToken()));
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [isKitchenRoute, setIsKitchenRoute] = useState<boolean>(
+    () => window.location.pathname === '/kitchen-display'
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [kitchens, setKitchens] = useState<Kitchen[]>([]);
@@ -73,12 +77,6 @@ export function App() {
       .finally(() => setAuthChecking(false));
   }, []);
 
-  const loadReferenceData = useCallback(async () => {
-    const [kList, mList] = await Promise.all([getKitchens(), getMenuItems()]);
-    setKitchens(kList);
-    setMenuItems(mList);
-  }, []);
-
   const loadSummary = useCallback(async () => {
     setLoadingSummary(true);
     try {
@@ -103,16 +101,56 @@ export function App() {
     }
   }, [kitchenFilter, statusFilter, searchFilter]);
 
+  const navigateToKitchenDisplay = useCallback(() => {
+    if (window.location.pathname !== '/kitchen-display') {
+      window.history.pushState({}, '', '/kitchen-display');
+    }
+    setIsKitchenRoute(true);
+    setSidebarOpen(false);
+  }, []);
+
+  const navigateToAdmin = useCallback((tab?: ActiveTab) => {
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+    setIsKitchenRoute(false);
+    if (tab) setActiveTab(tab);
+    setSidebarOpen(false);
+  }, []);
+
   useEffect(() => {
-    if (!user) return;
-    loadReferenceData();
-    loadSummary();
-  }, [user, loadReferenceData, loadSummary]);
+    const onPopState = () => {
+      setIsKitchenRoute(window.location.pathname === '/kitchen-display');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
+    getKitchens().then(setKitchens).catch(() => {});
+    if (user.role === 'admin') {
+      getMenuItems().then(setMenuItems).catch(() => {});
+      loadSummary();
+    } else if (user.role === 'kitchen_staff') {
+      navigateToKitchenDisplay();
+    }
+  }, [user, loadSummary, navigateToKitchenDisplay]);
+
+  useEffect(() => {
+    if (!user || user.role !== 'admin') return;
     loadOrders();
   }, [user, loadOrders]);
+
+  // 2-second polling for admin dashboard & order list so KDS updates appear within 3 seconds
+  useEffect(() => {
+    if (!user || user.role !== 'admin' || isKitchenRoute) return;
+    const intervalId = window.setInterval(() => {
+      loadSummary();
+      loadOrders();
+    }, 2000);
+    return () => window.clearInterval(intervalId);
+  }, [user, isKitchenRoute, loadSummary, loadOrders]);
 
   const handleLogout = async () => {
     try {
@@ -135,6 +173,19 @@ export function App() {
 
   if (!user) {
     return <LoginView theme={theme} onToggleTheme={toggleTheme} onLoginSuccess={setUser} />;
+  }
+
+  if (user.role === 'kitchen_staff' || isKitchenRoute) {
+    return (
+      <KitchenDisplayView
+        user={user}
+        kitchens={kitchens}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onBackToAdmin={user.role === 'admin' ? () => navigateToAdmin('dashboard') : undefined}
+        onLogout={handleLogout}
+      />
+    );
   }
 
   const pageTitle =
@@ -206,6 +257,17 @@ export function App() {
             </span>
             {summary && <span className="nav-count mono">{summary.total_orders_today}</span>}
           </button>
+
+          <button
+            type="button"
+            className="nav-item"
+            onClick={navigateToKitchenDisplay}
+          >
+            <span className="nav-item-left">
+              <ChefHat size={17} />
+              <span>Kitchen Display</span>
+            </span>
+          </button>
         </nav>
 
         <div className="sidebar-status-card">
@@ -214,7 +276,7 @@ export function App() {
             <span>{kitchens.length || 3} Kitchens Online</span>
           </div>
           <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>
-            Week 1 • Order Entry &amp; Routing
+            Week 2 • Kitchen Display &amp; Status
           </div>
         </div>
       </aside>
