@@ -11,7 +11,10 @@ import type {
 } from '../types';
 
 const TOKEN_KEY = 'spicebox_token';
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '')
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
