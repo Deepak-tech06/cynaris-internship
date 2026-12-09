@@ -1,5 +1,6 @@
 import type {
   CreateOrderPayload,
+  DailySalesReport,
   DashboardSummary,
   Kitchen,
   KitchenOrdersResponse,
@@ -10,6 +11,7 @@ import type {
 } from '../types';
 
 const TOKEN_KEY = 'spicebox_token';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -35,7 +37,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(`${API_BASE}/api${path}`, {
     ...options,
     headers,
   });
@@ -127,4 +129,18 @@ export async function updateOrderStatus(
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });
+}
+
+export async function getDailySalesReport(params: {
+  date?: string;
+  kitchen_id?: string;
+}): Promise<DailySalesReport> {
+  const search = new URLSearchParams();
+  if (params.date) search.set('date', params.date);
+  if (params.kitchen_id) search.set('kitchen_id', params.kitchen_id);
+  const query = search.toString();
+  const res = await request<{ data: DailySalesReport }>(
+    `/reports/daily-sales${query ? `?${query}` : ''}`
+  );
+  return res.data;
 }

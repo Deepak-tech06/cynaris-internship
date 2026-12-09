@@ -1,5 +1,6 @@
-import { Eye, PlusCircle, RefreshCw, Search, Wifi, X } from 'lucide-react';
+import { CheckCircle2, Eye, PlusCircle, RefreshCw, Search, Wifi, X } from 'lucide-react';
 import { useState } from 'react';
+import { updateOrderStatus } from '../api/client';
 import type { Kitchen, Order, OrderStatus } from '../types';
 
 interface OrderListViewProps {
@@ -47,7 +48,23 @@ export function OrderListView({
   onCreateOrder,
 }: OrderListViewProps) {
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [completingOrderId, setCompletingOrderId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const selectedOrder = selectedOrderId ? orders.find((o) => o.id === selectedOrderId) ?? null : null;
+
+  const handleMarkCompleted = async (orderId: number) => {
+    if (completingOrderId !== null) return;
+    setActionError(null);
+    setCompletingOrderId(orderId);
+    try {
+      await updateOrderStatus(orderId, 'Completed');
+      onRefresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to mark order as Completed.');
+    } finally {
+      setCompletingOrderId(null);
+    }
+  };
 
   return (
     <div>
@@ -134,6 +151,12 @@ export function OrderListView({
           </div>
         </div>
 
+        {actionError && (
+          <div className="alert alert-error" role="alert">
+            {actionError}
+          </div>
+        )}
+
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -176,14 +199,28 @@ export function OrderListView({
                     <span className={getStatusBadgeClass(order.status)}>{order.status}</span>
                   </td>
                   <td style={{ textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      onClick={() => setSelectedOrderId(order.id)}
-                    >
-                      <Eye size={14} />
-                      <span>Details</span>
-                    </button>
+                    <div style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+                      {order.status === 'Ready' && (
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          disabled={completingOrderId === order.id}
+                          onClick={() => handleMarkCompleted(order.id)}
+                          title="Mark order as Completed"
+                        >
+                          <CheckCircle2 size={14} />
+                          <span>{completingOrderId === order.id ? 'Saving...' : 'Complete'}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => setSelectedOrderId(order.id)}
+                      >
+                        <Eye size={14} />
+                        <span>Details</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -265,7 +302,13 @@ export function OrderListView({
               )}
             </div>
 
-            <div className="table-wrap">
+            {actionError && (
+          <div className="alert alert-error" role="alert">
+            {actionError}
+          </div>
+        )}
+
+        <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>

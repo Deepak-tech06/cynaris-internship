@@ -82,3 +82,42 @@ export interface CreateOrderPayload {
   special_instructions?: string;
   items: { menu_item_id: number; quantity: number }[];
 }
+
+export interface DailySalesSummary {
+  total_sales: number;
+  completed_orders: number;
+  average_order_value: number;
+  total_items_sold: number;
+}
+
+export interface KitchenSalesBreakdown {
+  kitchen_id: number;
+  kitchen_name: string;
+  kitchen_location: string;
+  completed_orders: number;
+  items_sold: number;
+  total_sales: number;
+}
+
+export interface DailySalesOrderRow {
+  id: number;
+  order_number: string;
+  kitchen_id: number;
+  kitchen?: Kitchen;
+  created_at: string;
+  order_source: OrderSource;
+  table_number: string | null;
+  delivery_details: string | null;
+  items_count: number;
+  total_amount: number;
+  status: OrderStatus;
+}
+
+export interface DailySalesReport {
+  date: string;
+  timezone: string;
+  kitchen_id: number | null;
+  summary: DailySalesSummary;
+  breakdown: KitchenSalesBreakdown[];
+  orders: DailySalesOrderRow[];
+}

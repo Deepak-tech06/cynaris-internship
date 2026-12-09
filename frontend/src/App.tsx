@@ -1,4 +1,4 @@
-import { ChefHat, ClipboardList, LayoutDashboard, LogOut, Menu, PlusCircle } from 'lucide-react';
+import { BarChart3, ChefHat, ClipboardList, LayoutDashboard, LogOut, Menu, PlusCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   getDashboardSummary,
@@ -15,10 +15,11 @@ import { KitchenDisplayView } from './components/KitchenDisplayView';
 import { LoginView } from './components/LoginView';
 import { OrderEntryView } from './components/OrderEntryView';
 import { OrderListView } from './components/OrderListView';
+import { SalesReportView } from './components/SalesReportView';
 import { ThemeToggle, type ThemeMode } from './components/ThemeToggle';
 import type { DashboardSummary, Kitchen, MenuItem, Order, User } from './types';
 
-type ActiveTab = 'dashboard' | 'new-order' | 'orders';
+type ActiveTab = 'dashboard' | 'new-order' | 'orders' | 'reports';
 
 function getInitialTheme(): ThemeMode {
   const saved = localStorage.getItem('spicebox_theme');
@@ -193,7 +194,9 @@ export function App() {
       ? 'Dashboard'
       : activeTab === 'new-order'
         ? 'Order Entry'
-        : 'Orders';
+        : activeTab === 'reports'
+          ? 'Sales Reports'
+          : 'Orders';
 
   const initials = user.name
     .split(' ')
@@ -260,6 +263,20 @@ export function App() {
 
           <button
             type="button"
+            className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('reports');
+              setSidebarOpen(false);
+            }}
+          >
+            <span className="nav-item-left">
+              <BarChart3 size={17} />
+              <span>Sales Reports</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
             className="nav-item"
             onClick={navigateToKitchenDisplay}
           >
@@ -276,7 +293,7 @@ export function App() {
             <span>{kitchens.length || 3} Kitchens Online</span>
           </div>
           <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>
-            Week 2 • Kitchen Display &amp; Status
+            Week 3 • Sales Reports &amp; Ops
           </div>
         </div>
       </aside>
@@ -355,6 +372,8 @@ export function App() {
               onCreateOrder={() => setActiveTab('new-order')}
             />
           )}
+
+          {activeTab === 'reports' && <SalesReportView kitchens={kitchens} />}
         </main>
       </div>
     </div>
