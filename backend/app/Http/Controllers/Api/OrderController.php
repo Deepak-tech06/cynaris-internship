@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateOrderRequest;
 use App\Models\Kitchen;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -156,6 +157,129 @@ class OrderController extends Controller
         }
 
         return response()->json(['data' => $order]);
+    }
+
+    public function update(UpdateOrderRequest $request, int $id): JsonResponse
+    {
+        $validated = $request->validated();
+
+        $result = DB::transaction(function () use ($id, $validated): array {
+            $order = Order::where('id', $id)->lockForUpdate()->first();
+
+            if (! $order) {
+                return [
+                    'status_code' => 404,
+                    'payload' => ['message' => 'Order not found.'],
+                ];
+            }
+
+            if (in_array($order->status, ['Completed', 'Cancelled'], true)) {
+                return [
+                    'status_code' => 422,
+                    'payload' => ['message' => "Cannot edit an order in {$order->status} status."],
+                ];
+            }
+
+            $order->fill($validated)->save();
+            $order->load([
+                'kitchen:id,name,location',
+                'items:id,order_id,menu_item_id,item_name,quantity,unit_price,subtotal,created_at',
+            ]);
+
+            return [
+                'status_code' => 200,
+                'payload' => [
+                    'message' => "Order {$order->order_number} updated successfully.",
+                    'data' => $order,
+                ],
+            ];
+        });
+
+        return response()->json($result['payload'], $result['status_code']);
+    }
+
+    public function cancel(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+
+        $result = DB::transaction(function () use ($id, $user): array {
+            $order = Order::where('id', $id)->lockForUpdate()->first();
+
+            if (! $order) {
+                return [
+                    'status_code' => 404,
+                    'payload' => ['message' => 'Order not found.'],
+                ];
+            }
+
+            if ($order->status === 'Cancelled') {
+                return [
+                    'status_code' => 409,
+                    'payload' => ['message' => "Order {$order->order_number} is already cancelled."],
+                ];
+            }
+
+            if ($order->status === 'Completed') {
+                return [
+                    'status_code' => 422,
+                    'payload' => ['message' => 'Cannot cancel a completed order.'],
+                ];
+            }
+
+            $previousStatus = $order->status;
+            $order->status = 'Cancelled';
+            $order->save();
+
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'previous_status' => $previousStatus,
+                'new_status' => 'Cancelled',
+                'changed_by' => $user?->id,
+                'changed_at' => now(),
+            ]);
+
+            $order->load([
+                'kitchen:id,name,location',
+                'items:id,order_id,menu_item_id,item_name,quantity,unit_price,subtotal,created_at',
+            ]);
+
+            return [
+                'status_code' => 200,
+                'payload' => [
+                    'message' => "Order {$order->order_number} cancelled.",
+                    'data' => $order,
+                ],
+            ];
+        });
+
+        return response()->json($result['payload'], $result['status_code']);
+    }
+
+    public function history(Request $request, int $id): JsonResponse
+    {
+        $order = Order::find($id);
+
+        if (! $order) {
+            return response()->json(['message' => 'Order not found.'], 404);
+        }
+
+        $user = $request->user();
+        if (! $user || ! $user->canAccessKitchen((int) $order->kitchen_id)) {
+            return response()->json([
+                'message' => 'Forbidden. You are not authorized to view history for this order.',
+            ], 403);
+        }
+
+        $histories = $order->statusHistories()
+            ->with('changedBy:id,name,email,role')
+            ->orderBy('changed_at')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'data' => $histories,
+            'order_number' => $order->order_number,
+        ]);
     }
 
     public function kitchenOrders(Request $request, int $id): JsonResponse

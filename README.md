@@ -57,3 +57,56 @@ Configure `SEED_ADMIN_PASSWORD` and `SEED_KITCHEN_PASSWORD` in `backend/.env` be
 ### Frontend (React + Vite)
 1. Set `VITE_API_BASE_URL=https://your-backend-domain` in your frontend build environment (refer to `frontend/.env.example`).
 2. Deploy `frontend` using `netlify.toml` (base `frontend`, build `npm run build`, publish `dist`, SPA redirect `/* -> /index.html`).
+
+## Backend Architecture & Database Structure
+
+- **Authentication & Authorization:** Token-based Bearer auth (`ApiTokenAuth` middleware) + role-based `RequireAdmin` middleware (`admin` vs `kitchen_staff` scoped by `kitchen_id`).
+- **Validation:** Laravel `FormRequest` classes in `backend/app/Http/Requests/` (`StoreKitchenRequest`, `UpdateKitchenRequest`, `StoreMenuItemRequest`, `UpdateMenuItemRequest`, `UpdateOrderRequest`).
+- **Database Tables:**
+  - `users` (`id`, `name`, `email`, `role`, `kitchen_id` FK -> `kitchens`, `api_token`)
+  - `kitchens` (`id`, `name`, `location`, `is_active`)
+  - `menu_items` (`id`, `name`, `description`, `price`, `is_available`)
+  - `orders` (`id`, `order_number`, `customer_name`, `order_source`, `kitchen_id` FK -> `kitchens`, `table_number`, `delivery_details`, `special_instructions`, `total_amount`, `status`)
+  - `order_items` (`id`, `order_id` FK -> `orders`, `menu_item_id` FK -> `menu_items`, `item_name`, `quantity`, `unit_price`, `subtotal`)
+  - `order_status_histories` (`id`, `order_id` FK -> `orders`, `previous_status`, `new_status`, `changed_by` FK -> `users`, `changed_at`)
+
+## REST API Documentation
+
+All protected endpoints require `Authorization: Bearer <token>` and `Accept: application/json`. A ready-to-import Postman collection is available at `docs/spicebox-oms.postman_collection.json`.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/login` | Public | Authenticate user and return Bearer token |
+| `GET` | `/api/me` | Authenticated | Return current user profile |
+| `POST` | `/api/logout` | Authenticated | Revoke current API token |
+| `GET` | `/api/kitchens` | Authenticated | List active kitchens (`?include_inactive=1` for admin) |
+| `POST` | `/api/kitchens` | Admin | Create kitchen (`name`, `location`, `is_active`) |
+| `GET` | `/api/kitchens/{id}` | Admin | View kitchen details and today/pending counts |
+| `PUT/PATCH` | `/api/kitchens/{id}` | Admin | Update kitchen details or active status |
+| `GET` | `/api/menu-items` | Authenticated | List available menu items (`?include_unavailable=1` for admin) |
+| `POST` | `/api/menu-items` | Admin | Create menu item (`name`, `description`, `price`, `is_available`) |
+| `GET` | `/api/menu-items/{id}` | Admin | View single menu item |
+| `PUT/PATCH` | `/api/menu-items/{id}` | Admin | Update menu item (`name`, `description`, `price`, `is_available`) |
+| `DELETE` | `/api/menu-items/{id}` | Admin | Delete unused menu item (`409` if referenced by orders) |
+| `GET` | `/api/dashboard/summary` | Admin | Today's order counts and kitchen breakdown |
+| `GET` | `/api/orders` | Admin | List orders (supports `kitchen_id`, `status`, `search`) |
+| `POST` | `/api/orders` | Admin | Create order (`kitchen_id`, `order_source`, `items[]`) |
+| `GET` | `/api/orders/{id}` | Admin | View single order with items |
+| `PUT/PATCH` | `/api/orders/{id}` | Admin | Update non-finalized order metadata |
+| `POST` | `/api/orders/{id}/cancel` | Admin | Cancel non-completed order and log status history |
+| `GET` | `/api/orders/{id}/history` | Admin / Assigned Kitchen | View order status change history |
+| `GET` | `/api/kitchens/{id}/orders` | Admin / Assigned Kitchen | KDS queue for kitchen (`?status=New,Preparing`) |
+| `PATCH` | `/api/orders/{id}/status` | Admin / Assigned Kitchen | Transition status (`New -> Preparing -> Ready -> Completed`) |
+| `GET` | `/api/reports/daily-sales` | Admin | Daily sales metrics & breakdown (`?date=YYYY-MM-DD&kitchen_id=1`) |
+
+## Testing Instructions
+
+```powershell
+# Backend tests (SQLite in-memory via phpunit.xml)
+cd backend
+C:\xampp\php\php.exe artisan test
+
+# Frontend TypeScript & production build check
+cd frontend
+npm run build
+```

@@ -1,0 +1,199 @@
+{
+  "info": {
+    "name": "SpiceBox Cloud Kitchen OMS API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "REST API collection for SpiceBox Cloud Kitchen OMS (Auth, Kitchens, Menu Items, Orders, KDS, and Daily Sales Reports)."
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "token", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/login",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"email\": \"admin@spicebox.local\",\n  \"password\": \"<YOUR_PASSWORD>\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kitchens",
+      "item": [
+        {
+          "name": "List Kitchens",
+          "request": { "method": "GET", "url": "{{base_url}}/api/kitchens" }
+        },
+        {
+          "name": "Create Kitchen (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/kitchens",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"name\": \"SpiceBox Kitchen 4\",\n  \"location\": \"Indiranagar\",\n  \"is_active\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Kitchen (Admin)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/kitchens/1" }
+        },
+        {
+          "name": "Update Kitchen (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/kitchens/1",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"location\": \"Updated Location\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Menu Items",
+      "item": [
+        {
+          "name": "List Menu Items",
+          "request": { "method": "GET", "url": "{{base_url}}/api/menu-items" }
+        },
+        {
+          "name": "Create Menu Item (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/menu-items",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"name\": \"Tandoori Roti\",\n  \"description\": \"Whole wheat flatbread\",\n  \"price\": 45.00,\n  \"is_available\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Menu Item (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/menu-items/1",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"price\": 295.00,\n  \"is_available\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Menu Item (Admin)",
+          "request": { "method": "DELETE", "url": "{{base_url}}/api/menu-items/1" }
+        }
+      ]
+    },
+    {
+      "name": "Orders & KDS",
+      "item": [
+        {
+          "name": "List Orders (Admin)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/orders" }
+        },
+        {
+          "name": "Create Order (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"customer_name\": \"Aarav\",\n  \"order_source\": \"Walk-in\",\n  \"kitchen_id\": 1,\n  \"table_number\": \"T-4\",\n  \"special_instructions\": \"Extra spicy\",\n  \"items\": [\n    { \"menu_item_id\": 1, \"quantity\": 2 }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Order Details (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/orders/1",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"special_instructions\": \"No onions\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel Order (Admin)",
+          "request": { "method": "POST", "url": "{{base_url}}/api/orders/1/cancel" }
+        },
+        {
+          "name": "Get Kitchen Orders (KDS)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/kitchens/1/orders" }
+        },
+        {
+          "name": "Update Order Status (KDS / Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/orders/1/status",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"status\": \"Preparing\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Order Status History",
+          "request": { "method": "GET", "url": "{{base_url}}/api/orders/1/history" }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Daily Sales Report (Admin)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/reports/daily-sales?date=2026-12-19" }
+        }
+      ]
+    }
+  ]
+}
