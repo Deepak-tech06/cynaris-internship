@@ -1,7 +1,7 @@
-import { CheckCircle2, Eye, PlusCircle, RefreshCw, Search, Wifi, X } from 'lucide-react';
-import { useState } from 'react';
-import { updateOrderStatus } from '../api/client';
-import type { Kitchen, Order, OrderStatus } from '../types';
+import { Ban, CheckCircle2, Edit3, Eye, History, PlusCircle, RefreshCw, Search, Wifi, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { cancelOrder, getOrderHistory, updateOrderDetails, updateOrderStatus } from '../api/client';
+import type { Kitchen, Order, OrderStatus, OrderStatusHistoryEntry } from '../types';
 
 interface OrderListViewProps {
   orders: Order[];
@@ -50,7 +50,102 @@ export function OrderListView({
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [completingOrderId, setCompletingOrderId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [modalMessage, setModalMessage] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [editCustomer, setEditCustomer] = useState('');
+  const [editTable, setEditTable] = useState('');
+  const [editDelivery, setEditDelivery] = useState('');
+  const [editInstructions, setEditInstructions] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
+  const [history, setHistory] = useState<OrderStatusHistoryEntry[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
   const selectedOrder = selectedOrderId ? orders.find((o) => o.id === selectedOrderId) ?? null : null;
+
+  useEffect(() => {
+    if (!selectedOrderId) {
+      setHistory([]);
+      setEditingDetails(false);
+      setConfirmCancel(false);
+      setModalMessage(null);
+      setModalError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingHistory(true);
+    getOrderHistory(selectedOrderId)
+      .then((entries) => {
+        if (!cancelled) setHistory(entries);
+      })
+      .catch(() => {
+        if (!cancelled) setHistory([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingHistory(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOrderId, selectedOrder?.status]);
+
+  const startEditingOrder = (order: Order) => {
+    setEditCustomer(order.customer_name ?? '');
+    setEditTable(order.table_number ?? '');
+    setEditDelivery(order.delivery_details ?? '');
+    setEditInstructions(order.special_instructions ?? '');
+    setModalError(null);
+    setModalMessage(null);
+    setEditingDetails(true);
+  };
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrder || savingEdit) return;
+    setModalError(null);
+    setModalMessage(null);
+    setSavingEdit(true);
+    try {
+      const res = await updateOrderDetails(selectedOrder.id, {
+        customer_name: editCustomer.trim() || null,
+        table_number: editTable.trim() || null,
+        delivery_details: editDelivery.trim() || null,
+        special_instructions: editInstructions.trim() || null,
+      });
+      setModalMessage(res.message);
+      setEditingDetails(false);
+      onRefresh();
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : 'Failed to update order details.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleCancelOrder = async () => {
+    if (!selectedOrder || cancelling) return;
+    setModalError(null);
+    setModalMessage(null);
+    setCancelling(true);
+    try {
+      const res = await cancelOrder(selectedOrder.id);
+      setModalMessage(res.message);
+      setConfirmCancel(false);
+      onRefresh();
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : 'Failed to cancel order.');
+      setConfirmCancel(false);
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const handleMarkCompleted = async (orderId: number) => {
     if (completingOrderId !== null) return;
@@ -336,6 +431,171 @@ export function OrderListView({
             <div className="total-bar">
               <span>Order Total</span>
               <span className="mono">₹{Number(selectedOrder.total_amount).toFixed(2)}</span>
+            </div>
+
+            {modalError && (
+              <div className="alert alert-error" style={{ marginTop: 14, marginBottom: 0 }}>
+                {modalError}
+              </div>
+            )}
+
+            {modalMessage && (
+              <div className="alert alert-success" style={{ marginTop: 14, marginBottom: 0 }}>
+                {modalMessage}
+              </div>
+            )}
+
+            {!['Completed', 'Cancelled'].includes(selectedOrder.status) && !editingDetails && (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => startEditingOrder(selectedOrder)}
+                >
+                  <Edit3 size={14} />
+                  <span>Edit Details</span>
+                </button>
+                {!confirmCancel ? (
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setConfirmCancel(true)}
+                  >
+                    <Ban size={14} />
+                    <span>Cancel Order</span>
+                  </button>
+                ) : (
+                  <div style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--danger-text)' }}>
+                      Confirm cancellation?
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={cancelling}
+                      onClick={handleCancelOrder}
+                    >
+                      {cancelling ? 'Cancelling...' : 'Yes, Cancel Order'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => setConfirmCancel(false)}
+                    >
+                      Keep Order
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {editingDetails && (
+              <form
+                onSubmit={handleSaveEdit}
+                style={{
+                  marginTop: 16,
+                  padding: 14,
+                  borderRadius: 12,
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-color)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 13 }}>Edit Order Details</div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="edit-customer">Customer Name</label>
+                    <input
+                      id="edit-customer"
+                      type="text"
+                      className="input"
+                      value={editCustomer}
+                      onChange={(e) => setEditCustomer(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="edit-table">Table Number</label>
+                    <input
+                      id="edit-table"
+                      type="text"
+                      className="input"
+                      value={editTable}
+                      onChange={(e) => setEditTable(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="edit-delivery">Delivery Details</label>
+                  <input
+                    id="edit-delivery"
+                    type="text"
+                    className="input"
+                    value={editDelivery}
+                    onChange={(e) => setEditDelivery(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="edit-instructions">Special Instructions</label>
+                  <textarea
+                    id="edit-instructions"
+                    className="textarea"
+                    rows={2}
+                    value={editInstructions}
+                    onChange={(e) => setEditInstructions(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button type="button" className="btn-ghost" onClick={() => setEditingDetails(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn-primary" disabled={savingEdit}>
+                    {savingEdit ? 'Saving...' : 'Save Details'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div style={{ marginTop: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                <History size={14} />
+                <span>STATUS HISTORY</span>
+              </div>
+              {loadingHistory ? (
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Loading history...</div>
+              ) : history.length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>No status changes recorded yet.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {history.map((entry) => {
+                    const actor = entry.changed_by_user ?? entry.changedBy;
+                    return (
+                      <div
+                        key={entry.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          fontSize: 12,
+                          padding: '8px 10px',
+                          borderRadius: 8,
+                          backgroundColor: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-color)',
+                        }}
+                      >
+                        <span>
+                          <strong>{entry.previous_status}</strong> → <strong>{entry.new_status}</strong>
+                          {actor ? ` by ${actor.name}` : ''}
+                        </span>
+                        <span className="mono" style={{ color: 'var(--text-secondary)' }}>
+                          {new Date(entry.changed_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

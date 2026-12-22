@@ -4,9 +4,13 @@ import type {
   DashboardSummary,
   Kitchen,
   KitchenOrdersResponse,
+  KitchenPayload,
   MenuItem,
+  MenuItemPayload,
   Order,
   OrderStatus,
+  OrderStatusHistoryEntry,
+  UpdateOrderPayload,
   User,
 } from '../types';
 
@@ -15,6 +19,12 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || '')
   .trim()
   .replace(/\/+$/, '')
   .replace(/\/api$/i, '');
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -40,14 +50,28 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}/api${path}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/api${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error('Network error: Unable to reach the server. Please check your connection.');
+  }
 
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    if (response.status === 401 && path !== '/login' && unauthorizedHandler) {
+      unauthorizedHandler();
+      throw new Error('Your session has expired. Please sign in again.');
+    }
+
+    if (response.status >= 500) {
+      throw new Error('Server error occurred. Please try again in a moment.');
+    }
+
     const firstFieldError =
       data?.errors && typeof data.errors === 'object'
         ? (Object.values(data.errors).flat()[0] as string | undefined)
@@ -145,5 +169,80 @@ export async function getDailySalesReport(params: {
   const res = await request<{ data: DailySalesReport }>(
     `/reports/daily-sales${query ? `?${query}` : ''}`
   );
+  return res.data;
+}
+
+export async function getAdminKitchens(): Promise<Kitchen[]> {
+  const res = await request<{ data: Kitchen[] }>('/kitchens?include_inactive=1');
+  return res.data;
+}
+
+export async function createKitchen(
+  payload: KitchenPayload
+): Promise<{ message: string; data: Kitchen }> {
+  return request<{ message: string; data: Kitchen }>('/kitchens', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateKitchen(
+  id: number,
+  payload: Partial<KitchenPayload>
+): Promise<{ message: string; data: Kitchen }> {
+  return request<{ message: string; data: Kitchen }>(`/kitchens/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getAdminMenuItems(): Promise<MenuItem[]> {
+  const res = await request<{ data: MenuItem[] }>('/menu-items?include_unavailable=1');
+  return res.data;
+}
+
+export async function createMenuItem(
+  payload: MenuItemPayload
+): Promise<{ message: string; data: MenuItem }> {
+  return request<{ message: string; data: MenuItem }>('/menu-items', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateMenuItem(
+  id: number,
+  payload: Partial<MenuItemPayload>
+): Promise<{ message: string; data: MenuItem }> {
+  return request<{ message: string; data: MenuItem }>(`/menu-items/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteMenuItem(id: number): Promise<{ message: string }> {
+  return request<{ message: string }>(`/menu-items/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function updateOrderDetails(
+  id: number,
+  payload: UpdateOrderPayload
+): Promise<{ message: string; data: Order }> {
+  return request<{ message: string; data: Order }>(`/orders/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function cancelOrder(id: number): Promise<{ message: string; data: Order }> {
+  return request<{ message: string; data: Order }>(`/orders/${id}/cancel`, {
+    method: 'POST',
+  });
+}
+
+export async function getOrderHistory(id: number): Promise<OrderStatusHistoryEntry[]> {
+  const res = await request<{ data: OrderStatusHistoryEntry[] }>(`/orders/${id}/history`);
   return res.data;
 }

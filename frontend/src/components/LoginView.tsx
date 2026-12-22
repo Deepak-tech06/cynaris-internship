@@ -5,11 +5,12 @@ import { ThemeToggle, type ThemeMode } from './ThemeToggle';
 
 interface LoginViewProps {
   theme: ThemeMode;
+  sessionNotice?: string | null;
   onToggleTheme: () => void;
   onLoginSuccess: (user: User) => void;
 }
 
-export function LoginView({ theme, onToggleTheme, onLoginSuccess }: LoginViewProps) {
+export function LoginView({ theme, sessionNotice, onToggleTheme, onLoginSuccess }: LoginViewProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export function LoginView({ theme, onToggleTheme, onLoginSuccess }: LoginViewPro
           Sign in to enter orders and route them to kitchen locations.
         </p>
 
+        {sessionNotice && !error && <div className="alert alert-error">{sessionNotice}</div>}
         {error && <div className="alert alert-error">{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

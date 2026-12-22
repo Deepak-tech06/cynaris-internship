@@ -1,4 +1,4 @@
-import { BarChart3, ChefHat, ClipboardList, LayoutDashboard, LogOut, Menu, PlusCircle } from 'lucide-react';
+import { BarChart3, ChefHat, ClipboardList, LayoutDashboard, LogOut, Menu, PlusCircle, Store, UtensilsCrossed } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   getDashboardSummary,
@@ -9,17 +9,20 @@ import {
   getStoredToken,
   logout,
   setStoredToken,
+  setUnauthorizedHandler,
 } from './api/client';
 import { DashboardView } from './components/DashboardView';
 import { KitchenDisplayView } from './components/KitchenDisplayView';
+import { KitchenManagementView } from './components/KitchenManagementView';
 import { LoginView } from './components/LoginView';
+import { MenuManagementView } from './components/MenuManagementView';
 import { OrderEntryView } from './components/OrderEntryView';
 import { OrderListView } from './components/OrderListView';
 import { SalesReportView } from './components/SalesReportView';
 import { ThemeToggle, type ThemeMode } from './components/ThemeToggle';
 import type { DashboardSummary, Kitchen, MenuItem, Order, User } from './types';
 
-type ActiveTab = 'dashboard' | 'new-order' | 'orders' | 'reports';
+type ActiveTab = 'dashboard' | 'new-order' | 'orders' | 'reports' | 'menu' | 'kitchens';
 
 function getInitialTheme(): ThemeMode {
   const saved = localStorage.getItem('spicebox_theme');
@@ -48,6 +51,8 @@ export function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [loadingSummary, setLoadingSummary] = useState(false);
+  const [globalError, setGlobalError] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
   const [kitchenFilter, setKitchenFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -61,6 +66,15 @@ export function App() {
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setStoredToken(null);
+      setUser(null);
+      setSessionNotice('Your session has expired. Please sign in again.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   useEffect(() => {
     const token = getStoredToken();
@@ -83,6 +97,9 @@ export function App() {
     try {
       const data = await getDashboardSummary();
       setSummary(data);
+      setGlobalError(null);
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Unable to refresh dashboard summary.');
     } finally {
       setLoadingSummary(false);
     }
@@ -97,6 +114,9 @@ export function App() {
         search: searchFilter || undefined,
       });
       setOrders(data);
+      setGlobalError(null);
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Unable to load orders.');
     } finally {
       setLoadingOrders(false);
     }
@@ -173,7 +193,18 @@ export function App() {
   }
 
   if (!user) {
-    return <LoginView theme={theme} onToggleTheme={toggleTheme} onLoginSuccess={setUser} />;
+    return (
+      <LoginView
+        theme={theme}
+        sessionNotice={sessionNotice}
+        onToggleTheme={toggleTheme}
+        onLoginSuccess={(loggedInUser) => {
+          setSessionNotice(null);
+          setGlobalError(null);
+          setUser(loggedInUser);
+        }}
+      />
+    );
   }
 
   if (user.role === 'kitchen_staff' || isKitchenRoute) {
@@ -196,7 +227,11 @@ export function App() {
         ? 'Order Entry'
         : activeTab === 'reports'
           ? 'Sales Reports'
-          : 'Orders';
+          : activeTab === 'menu'
+            ? 'Menu Management'
+            : activeTab === 'kitchens'
+              ? 'Kitchen Locations'
+              : 'Orders';
 
   const initials = user.name
     .split(' ')
@@ -277,6 +312,34 @@ export function App() {
 
           <button
             type="button"
+            className={`nav-item ${activeTab === 'menu' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('menu');
+              setSidebarOpen(false);
+            }}
+          >
+            <span className="nav-item-left">
+              <UtensilsCrossed size={17} />
+              <span>Menu Items</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeTab === 'kitchens' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('kitchens');
+              setSidebarOpen(false);
+            }}
+          >
+            <span className="nav-item-left">
+              <Store size={17} />
+              <span>Kitchens</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
             className="nav-item"
             onClick={navigateToKitchenDisplay}
           >
@@ -293,7 +356,7 @@ export function App() {
             <span>{kitchens.length || 3} Kitchens Online</span>
           </div>
           <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>
-            Week 3 • Sales Reports &amp; Ops
+            Week 5 • Full-Stack Integration
           </div>
         </div>
       </aside>
@@ -332,6 +395,12 @@ export function App() {
         </header>
 
         <main className="content">
+          {globalError && (
+            <div className="alert alert-error" role="alert">
+              <strong>Sync Warning:</strong> {globalError}
+            </div>
+          )}
+
           {activeTab === 'dashboard' && (
             <DashboardView
               summary={summary}
@@ -374,6 +443,23 @@ export function App() {
           )}
 
           {activeTab === 'reports' && <SalesReportView kitchens={kitchens} />}
+
+          {activeTab === 'menu' && (
+            <MenuManagementView
+              onMenuItemsUpdated={() => {
+                getMenuItems().then(setMenuItems).catch(() => {});
+              }}
+            />
+          )}
+
+          {activeTab === 'kitchens' && (
+            <KitchenManagementView
+              onKitchensUpdated={() => {
+                getKitchens().then(setKitchens).catch(() => {});
+                loadSummary();
+              }}
+            />
+          )}
         </main>
       </div>
     </div>

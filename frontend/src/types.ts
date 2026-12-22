@@ -121,3 +121,44 @@ export interface DailySalesReport {
   breakdown: KitchenSalesBreakdown[];
   orders: DailySalesOrderRow[];
 }
+
+export interface OrderStatusHistoryEntry {
+  id: number;
+  order_id: number;
+  previous_status: OrderStatus;
+  new_status: OrderStatus;
+  changed_by: number | null;
+  changed_at: string;
+  changed_by_user?: {
+    id: number;
+    name: string;
+    email: string;
+    role: 'admin' | 'kitchen_staff';
+  } | null;
+  changedBy?: {
+    id: number;
+    name: string;
+    email: string;
+    role: 'admin' | 'kitchen_staff';
+  } | null;
+}
+
+export interface KitchenPayload {
+  name: string;
+  location: string;
+  is_active?: boolean;
+}
+
+export interface MenuItemPayload {
+  name: string;
+  description?: string | null;
+  price: number;
+  is_available?: boolean;
+}
+
+export interface UpdateOrderPayload {
+  customer_name?: string | null;
+  table_number?: string | null;
+  delivery_details?: string | null;
+  special_instructions?: string | null;
+}
