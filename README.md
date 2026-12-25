@@ -1,40 +1,79 @@
 # SpiceBox Cloud Kitchen — Order Management System
 
-Centralized multi-location Order Management System for SpiceBox Cloud Kitchen (Week 1: Order Entry & Kitchen Routing, Week 2: Kitchen Display System, Week 3: Daily Sales Reports & Production Prep).
+Centralized multi-location Order Management System for SpiceBox Cloud Kitchen (Order Entry & Kitchen Routing, Real-Time Kitchen Display System, Order Lifecycle & History, Kitchen/Menu Management, and Daily Sales Reports).
 
 ## Tech Stack
 - **Frontend:** React 19, TypeScript, Vite, CSS Variables (Dark & Light themes)
 - **Backend:** Laravel 12, PHP 8.2, REST APIs
-- **Database:** MySQL (XAMPP MariaDB)
+- **Database:** MySQL / TiDB Cloud (MySQL-compatible)
+
+## Deployment URLs
+- **Frontend (Netlify):** https://spicebox-oms.netlify.app
+- **Backend API (Render):** https://spicebox-oms-api.onrender.com
+- **Repository (GitHub):** https://github.com/Deepak-tech06/cynaris-internship
 
 ## Local Development Setup
 
-### 1. Start MySQL (XAMPP)
-Start MySQL from the XAMPP Control Panel (or run `C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini`).
-Ensure the `spicebox_oms` database exists and run migrations + seeders:
+### Prerequisites
+- PHP 8.2+ (with `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `bcmath`)
+- Composer 2+
+- Node.js 20+ and npm
+- MySQL 8.0+ / MariaDB (e.g., XAMPP)
+
+### 1. Clone Repository
+```bash
+git clone https://github.com/Deepak-tech06/cynaris-internship.git
+cd cynaris-internship
+```
+
+### 2. Backend Installation & Environment Configuration
 ```powershell
 cd backend
-C:\xampp\php\php.exe artisan migrate --seed
+composer install
+copy .env.example .env
+php artisan key:generate
 ```
+Edit `backend/.env` and configure your local database, CORS, and seeder passwords (never commit `.env` or real passwords):
+- `APP_URL=http://127.0.0.1:8000`
+- `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=spicebox_oms`, `DB_USERNAME=<your_db_user>`, `DB_PASSWORD=<your_db_password>`
+- `CORS_ALLOWED_ORIGINS=http://localhost:5173`
+- `SEED_ADMIN_PASSWORD=<choose_local_admin_password>`
+- `SEED_KITCHEN_PASSWORD=<choose_local_kitchen_password>`
 
-### 2. Start Laravel API Server
+### 3. Database Creation, Migrations & Seeding
+Start MySQL (e.g., from XAMPP Control Panel or `mysqld`), create the `spicebox_oms` database, then run migrations and seeders:
+```sql
+CREATE DATABASE IF NOT EXISTS spicebox_oms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 ```powershell
 cd backend
-C:\xampp\php\php.exe artisan serve --host=127.0.0.1 --port=8000
+php artisan migrate --seed
 ```
-
-### 3. Start React Frontend
-```powershell
-cd frontend
-npm run dev
-```
-
-Open `http://localhost:5173` in your browser (`http://localhost:5173/kitchen-display` for the Kitchen Display System).
-
-### Seeded Accounts
-Configure `SEED_ADMIN_PASSWORD` and `SEED_KITCHEN_PASSWORD` in `backend/.env` before running `php artisan migrate --seed` (if omitted, `UserSeeder` generates random passwords):
+Seeded account emails (`UserSeeder` hashes the passwords from `SEED_ADMIN_PASSWORD` / `SEED_KITCHEN_PASSWORD`, or generates random passwords if omitted):
 - **Admin Email:** `admin@spicebox.local`
 - **Kitchen Staff Emails:** `kitchen1@spicebox.local`, `kitchen2@spicebox.local`, `kitchen3@spicebox.local`
+
+### 4. Frontend Installation & API Configuration
+```powershell
+cd frontend
+npm install
+copy .env.example .env
+```
+- In local development, leave `VITE_API_BASE_URL=` empty in `frontend/.env` so `vite.config.ts` proxies `/api/*` requests to `http://127.0.0.1:8000`.
+- In production, set `VITE_API_BASE_URL=https://spicebox-oms-api.onrender.com` (without a trailing `/api`).
+
+### 5. Starting Laravel and Vite
+```powershell
+# Terminal 1 — Backend API
+cd backend
+php artisan serve --host=127.0.0.1 --port=8000
+
+# Terminal 2 — Frontend Dev Server
+cd frontend
+npm run dev -- --host localhost --port 5173
+```
+
+Open `http://localhost:5173` for the Admin Dashboard and `http://localhost:5173/kitchen-display` for the Kitchen Display System.
 
 ## Production Deployment
 
