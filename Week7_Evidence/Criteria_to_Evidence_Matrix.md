@@ -1,0 +1,32 @@
+# SpiceBox Cloud Kitchen OMS — Criteria-to-Evidence Matrix (Week 7)
+
+| Requirement ID | Original Client Requirement | Implementation Details | Verification Method | Evidence File / Screenshot | Status | Remaining Gap | Recommended Action |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **A1** | Admin can create orders | `OrderEntryView.tsx` + `OrderController::store` (`POST /api/orders`) | Live E2E browser test (`SB-20261225-0006`) + PHPUnit | `1_Order_Entry_Confirmation.png` | **Met** | None | Keep as-is |
+| **A2** | Multiple menu items can be added | Cart array in `OrderEntryView.tsx` + `order_items` table | Live E2E (`1× Butter Chicken Bowl` + `1× Dal Makhani`) | `1_Order_Entry_Confirmation.png` | **Met** | None | Keep as-is |
+| **A3** | Quantities and prices calculate correctly | Client preview + server-side `DB::transaction` price calculation | Live E2E (`₹290 + ₹190 = ₹480.00`) + PHPUnit | `1_Order_Entry_Confirmation.png` | **Met** | None | Keep as-is |
+| **A4** | Table or delivery details are supported | `table_number` and `delivery_details` fields on `orders` | Live E2E (`Table: T-10`) + `OrderListView.tsx` | `1_Order_Entry_Confirmation.png` | **Met** | None | Keep as-is |
+| **A5** | Special instructions are stored | `special_instructions` column + highlighted KDS box | Live E2E (`No garlic`) + `KitchenDisplayView.tsx` | `2_KDS_New_Order_Live.png` | **Met** | None | Keep as-is |
+| **A6** | Order information persists in database | MySQL `orders`, `order_items`, `order_status_histories` | Live MySQL persistence + `13/13` PHPUnit tests | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
+| **B1** | Orders assigned to correct kitchen | `kitchen_id` FK on `orders` + `GET /api/kitchens/{id}/orders` | `KitchenDisplayTest` + live E2E | `2_KDS_New_Order_Live.png` | **Met** | None | Keep as-is |
+| **B2** | Kitchen staff only access assigned kitchen | `User::canAccessKitchen()` enforced in `OrderController` (`403`) | `KitchenDisplayTest` + `CoreBackendCrudTest` | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
+| **B3** | Admin can manage kitchen assignments | `KitchenManagementView.tsx` + `KitchenController` CRUD | `CoreBackendCrudTest` + Week 5/6 browser QA | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
+| **C1** | New orders appear automatically on KDS | `KitchenDisplayView.tsx` `Live • 2s` polling without reload | Live 2-tab browser E2E (`SB-20261225-0006`) | `2_KDS_New_Order_Live.png` | **Met** | None | Keep as-is |
+| **C2** | New orders appear within 3 seconds | `2000ms` polling interval (`1.77s`–`1.78s` measured; `Live • 2s`) | Two-tab DOM timing + Week 7 live E2E | `2_KDS_New_Order_Live.png` | **Met** | Uses polling instead of WebSockets | Optional WebSockets in future |
+| **C3** | Kitchen staff can start preparing orders | `PATCH /api/orders/{id}/status` (`New -> Preparing`) | Live E2E click **Start Preparing** + PHPUnit | `3_KDS_Order_Ready.png` | **Met** | None | Keep as-is |
+| **C4** | Kitchen staff can mark orders Ready | `PATCH /api/orders/{id}/status` (`Preparing -> Ready`) | Live E2E click **Mark as Ready** + PHPUnit | `3_KDS_Order_Ready.png` | **Met** | None | Keep as-is |
+| **C5** | Status updates persist correctly | `DB::transaction` + `lockForUpdate()` + `order_status_histories` | Live E2E + `KitchenDisplayTest` | `3_KDS_Order_Ready.png` | **Met** | None | Keep as-is |
+| **C6** | Completed workflows remain consistent | `Order::ALLOWED_TRANSITIONS` + `Complete` action in `OrderListView` | Live E2E (`Ready -> Completed`) + PHPUnit | `4_Sales_Report_Updated.png` | **Met** | None | Keep as-is |
+| **D1** | Overall sales are correct | `ReportController::dailySales` (`SUM(total_amount)` for `Completed`) | Live E2E (`₹1,510.00` across 4 orders) + `DailySalesReportTest` | `4_Sales_Report_Updated.png` | **Met** | None | Keep as-is |
+| **D2** | Kitchen-wise sales are correct | `breakdown` grouped by `kitchen_id` (`K1: ₹850`, `K2: ₹360`, `K3: ₹300`) | Live E2E + `DailySalesReportTest` | `4_Sales_Report_Updated.png` | **Met** | None | Keep as-is |
+| **D3** | Date filtering works (`Asia/Kolkata`) | `Carbon::createFromFormat(..., 'Asia/Kolkata')` day boundaries | `DailySalesReportTest` + Week 6 date filter | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
+| **D4** | Completed orders counted correctly | `COUNT(*)` + `withSum('items', 'quantity')` | Live E2E (`4` orders, `8` items) + PHPUnit | `4_Sales_Report_Updated.png` | **Met** | None | Keep as-is |
+| **D5** | Incomplete & cancelled orders excluded | `where('status', 'Completed')` | `DailySalesReportTest` + Week 6 excluded `New` order | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
+| **D6** | Empty dates handled without errors | Zero-safe AOV (`0.0`) + empty table message | `DailySalesReportTest` + Week 6 `2026-12-20` check | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
+| **E1** | KDS works on tablets (`1024×768`, `768×1024`) | Responsive `.kds-grid` (`1/2/3` cols) | Week 6 verified `scrollWidth <= innerWidth` | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
+| **E2** | Admin dashboard works on desktop (`1920`, `1440`) | Responsive sidebar + `.stats-grid` + `.table-wrap` | Week 6 & Week 7 live checks (`1440×900`, `1920×1080`) | `4_Sales_Report_Updated.png` | **Met** | None | Keep as-is |
+| **E3** | No horizontal overflow / accessible controls | `overflow-x: hidden` on KDS, `overflow-x: auto` on tables, `48px` buttons | Week 6 24-cell viewport matrix (all PASS) | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
+| **F1** | README setup instructions complete | Prerequisites, clone, env, DB, seed, start, test, deploy | Inspected `README.md` (commit `42c489f`) | `README.md` | **Met** | None | Keep as-is |
+| **F2** | API documentation & Postman collection | Endpoint table in `README.md` + Postman v2.1 JSON | Inspected `docs/spicebox-oms.postman_collection.json` | `README.md` | **Met** | None | Keep as-is |
+| **F3** | Deployment links work | Netlify (`https://spicebox-oms.netlify.app`) + Render (`https://spicebox-oms-api.onrender.com/up`) | Live HTTP `200` checks on both URLs | `Integration_Test_Results.md` | **Met** | Render free tier sleeps after 15m idle (~41s wake-up) | Paid tier or keep-alive if 24/7 SLA needed |
+| **F4** | No secrets exposed | `git grep` scan clean; `.env` gitignored; `UserSeeder` uses env | `git grep` + `git status` verified | `Integration_Test_Results.md` | **Met** | None | Keep as-is |
